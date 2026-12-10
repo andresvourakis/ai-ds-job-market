@@ -43,6 +43,14 @@ make run
 
 Opens at `http://localhost:8501`.
 
+### Exporting the report
+
+```bash
+poetry run python export_report.py
+```
+
+Writes `output/report/report.json` (every number both pages show, plus the keyword lists and rules) and `output/report/postings_slim.json` (one short row per posting, no descriptions), using the same pipeline as the dashboard. A weekly workflow (`.github/workflows/weekly_report.yml`) runs it every Monday after the scrape and publishes both files to the Hugging Face dataset, where the job market page on futureproofds.com reads them.
+
 ## Data
 
 The dataset contains thousands of Data Science job postings collected via Google's Jobs API. Each posting includes title, company, location, full description, salary (when available), posting date, and schedule type.
@@ -55,7 +63,7 @@ file, drop it at `data/jobs_merged.json` and it takes precedence.
 
 ## How Skill Extraction Works
 
-Job descriptions are matched against ~230 curated keyword groups in `analyse_job_market.py`. Each group maps variations of a skill to a canonical name (e.g., "PostgreSQL", "psql" → "SQL"). Both original and NLTK-lemmatized forms are matched to handle plurals and word variations. A few ambiguous words ("orchestration", "guardrails", "tracing") only count when an AI term such as "LLM" or "agent" appears next to them; see `docs/ai_keyword_audit.md`.
+Job descriptions are matched against 167 curated keyword groups (279 phrasings in all) in `analyse_job_market.py`. Each group maps variations of a skill to a canonical name (e.g., "PostgreSQL", "psql" → "SQL"). Both original and NLTK-lemmatized forms are matched to handle plurals and word variations. A few ambiguous words ("orchestration", "guardrails", "tracing") only count when an AI term such as "LLM" or "agent" appears next to them; see `docs/ai_keyword_audit.md`.
 
 Skills are organized into 10 categories:
 

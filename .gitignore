@@ -8,3 +8,4 @@ dist/
 .venv/
 .streamlit/secrets.toml
 data/jobs_merged.json
+output/report/

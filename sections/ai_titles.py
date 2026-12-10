@@ -41,14 +41,17 @@ def render(ai_jobs_df):
 
     with st.expander("Seniority Keywords Used"):
         st.markdown("""
-        - **Intern**: intern
-        - **Junior**: junior, jr., jr, entry, associate, I, II
-        - **Mid**: (default if no other seniority keyword found)
-        - **Senior**: senior, sr., sr, III, IV
+        Checked in this order, and the first match wins, so a Senior Manager is a Manager
+        and an Associate Director is a Director+.
+
+        - **Intern**: intern, internship
+        - **Director+**: director, vp, vice president, chief
+        - **Manager**: manager, head
         - **Staff+**: staff, principal, distinguished
         - **Tech Lead**: lead (hands-on technical leads)
-        - **Manager**: manager, head
-        - **Director+**: director, vp, chief
+        - **Senior**: senior, sr, III, IV, level 3 to 5, a trailing 3 or 4 ("Data Scientist 4")
+        - **Junior**: junior, jr, entry, associate, graduate, I, level 1
+        - **Mid**: II, level 2, mid (also the default when no other keyword is found)
         """)
 
     st.subheader("General vs AI-Specialized Titles")
