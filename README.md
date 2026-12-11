@@ -57,6 +57,41 @@ Writes three files to `output/report/`, using the same pipeline as the dashboard
 
 Before writing, a self-check recounts the report's headline figures from the stats rows and stops the run if any differ (`--no-check` skips it). A weekly workflow (`.github/workflows/weekly_report.yml`) runs the export every Monday after the scrape and publishes the three files to the Hugging Face dataset, where the job market pages on futureproofds.com read them.
 
+### How the chapter headings are decided
+
+The job market pages tell the report as a story in 11 chapters, each with a heading and one takeaway sentence. The numbers refresh every week, so a heading could stop being true. `report.json` carries the current text under `story`, and the `story/` package keeps it in step with the data.
+
+Each chapter's text is stored with the numbers it was written for. Every week, code compares today's numbers with those, not with last week's, so a slow drift is caught too. If no line below is crossed, the text stays exactly as it is and no model is called. That is the normal week. If a line is crossed, that one chapter goes to an AI model (Claude, through the Anthropic API) with its current text, the old and new numbers, the reason, and three examples. The model may keep the text, change a word or two, or rewrite it, and is told to change as little as possible.
+
+"Points" means percentage points. A rewrite is considered when:
+
+| Chapter | Line |
+| --- | --- |
+| AI mentions | The share mentioning AI, or the share naming a specific AI skill, moves 5 points or crosses half |
+| The skills | The three most named AI skills change or reorder, or Python, machine learning and SQL stop being the top three overall |
+| Job titles | The share of AI postings with an ordinary title moves 7 points or crosses half |
+| Level | The two largest levels change, or their combined share moves 7 points |
+| Depth | The share listing one or two AI skills moves 7 points or crosses half, or the share listing six or more moves 5 points |
+| Pay | The average pay difference moves 5 points or changes direction |
+| Production | The share asking for production work moves 5 points or crosses half |
+| Work vs tool | The number of areas where a tool is named more than the work changes, or the deployment gap moves 7 points |
+| Cloud | The most named cloud changes, or its lead over the most named other tool moves 7 points or disappears |
+| Production level | The level with the highest share changes, or the gap between interns and seniors moves 7 points |
+| Over time | The trend over the last six full months changes class: rising, steady or falling (more than 1 point a month either way) |
+
+"Moves N points" means N points or more away from the number the text was written for. The lines live in `story/chapters.py`; the starting text is `story/seed.json`, used for any chapter that has no published text yet.
+
+Every answer is checked in code before it can be published: plain words, no digits (the numbers live in the text below the heading), no dashes as punctuation, a heading of at most 70 characters and a takeaway of at most 160, at most two sentences each, none of a short list of hype words, and no claim the numbers contradict (for example, the trend text may not say "rising" while the trend is steady, and "most" needs a share of half or more). A refusal, a cut-off or malformed answer, an error, or a failed check counts as a failed attempt, and the chapter gets one more try with the problems listed.
+
+It is all or nothing. If a chapter still has no valid text after two tries, the run stops before any file is written, so nothing is published that week and last week's pages stay up.
+
+Each call has a hard output cap, a 60 second timeout and no automatic retries, and its token use is printed. To see what a run would do without calling anything or writing files:
+
+```bash
+poetry run python export_report.py --story-dry-run
+poetry run python check_story.py   # the rules, checks and abort path, with no network or API calls
+```
+
 ## Data
 
 The dataset contains thousands of Data Science job postings collected via Google's Jobs API. Each posting includes title, company, location, full description, salary (when available), posting date, and schedule type.
