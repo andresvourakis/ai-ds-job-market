@@ -15,7 +15,12 @@ The lines are the "clear change" table agreed with Andres on 2026-12-11:
   - "Moves N points" means the absolute difference between the baseline and
     the current value, both in percentage points rounded to one decimal, is N
     or more.
-  - "Crosses half" means one value is under 50 and the other 50 or over.
+  - "Crosses half" means one value is under 50 and the other 50 or over,
+    and it only counts when the share also moved at least 2 points from the
+    baseline, so a share sitting at 50 does not trigger a call every week
+    (decided 2026-12-11).
+  - The trend's class change only counts when the slope also moved at least
+    0.3 points a month from the baseline slope, for the same reason.
   - Ranked names (top skills, top levels, most named cloud) are compared as
     the stored list or name.
 
@@ -46,6 +51,12 @@ OVERALL_SKIPPED = {"AI", "Evaluation", "Model Deployment"}
 TREND_MONTHS = 6
 TREND_LINE = 1.0
 
+# Against flapping at a line: crossing half needs a move of at least this many
+# points, and a trend class change a slope move of at least this many points a
+# month, both measured from the baseline.
+HALF_MIN_MOVE = 2
+TREND_MIN_SLOPE_MOVE = 0.3
+
 
 def pct(share):
     """A 0 to 1 share as a percentage rounded to one decimal."""
@@ -63,7 +74,7 @@ def crosses_half(baseline, current):
 
 def _move_reasons(label, baseline, current, points, half=False):
     reasons = []
-    if half and crosses_half(baseline, current):
+    if half and crosses_half(baseline, current) and moved(baseline, current, HALF_MIN_MOVE):
         reasons.append(f"{label} crossed half: {baseline}% then, {current}% now")
     elif moved(baseline, current, points):
         reasons.append(
@@ -446,7 +457,8 @@ def _trend_signals(report):
 
 
 def _trend_crossed(b, c):
-    if b["trend_class"] != c["trend_class"]:
+    slope_moved = round(abs(c["trend_slope"] - b["trend_slope"]), 2) >= TREND_MIN_SLOPE_MOVE
+    if b["trend_class"] != c["trend_class"] and slope_moved:
         return [f"The six month trend changed class: {b['trend_class']} then ({b['trend_slope']:+} points a month), "
                 f"{c['trend_class']} now ({c['trend_slope']:+} points a month)"]
     return []
