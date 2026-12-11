@@ -25,8 +25,16 @@ can always rebuild the report. The weekly workflow
 publishes the three files next to the dataset on Hugging Face. Nothing the
 Streamlit app reads is touched.
 
+report.json also carries the story's chapter headings and takeaways
+(`story`, built by the story/ package). After the self-check and before any
+file is written, the last published report.json is read back from Hugging
+Face so each chapter's text can be compared with the numbers it was written
+for; only a chapter whose numbers clearly changed gets one model call. If
+that fails twice the run stops here, so nothing is written or published.
+
 Usage:
     poetry run python export_report.py [--out output/report] [--upload] [--no-check]
+        [--story-dry-run] [--story-force CHAPTER_ID] [--previous-report PATH]
 """
 
 import argparse
@@ -36,6 +44,8 @@ import json
 import logging
 import os
 import re
+import urllib.error
+import urllib.request
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -66,11 +76,13 @@ from lib.titles import (  # noqa: E402
     extract_ai_specialization,
     normalize_job_title,
 )
+from story import CHAPTER_IDS, StoryError, format_table, update_story  # noqa: E402
 
 SCHEMA_VERSION = 1
 DATASET_URL = "https://huggingface.co/datasets/futureproofds/ai-ds-job-market"
 REPO_URL = "https://github.com/andresvourakis/ai-ds-job-market"
 HF_REPO_ID = os.getenv("HF_DATASET_REPO", "futureproofds/ai-ds-job-market")
+PREVIOUS_REPORT_URL = f"https://huggingface.co/datasets/{HF_REPO_ID}/resolve/main/report.json"
 
 # The cities the scraper searches, one after the other. Copied from the
 # `locations` list in the scraper repo (ds-google-job-search,
@@ -621,7 +633,8 @@ def write_json(path, data, indent=None):
             json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
 
 
-def build(out_dir, check=True):
+def compute_files():
+    """The three files' contents from the current data: (report, stats, posting_list)."""
     data = fetch_job_data()
     raw_jobs = data["jobs"]
     df = clean_data(process_jobs(raw_jobs))
@@ -642,6 +655,40 @@ def build(out_dir, check=True):
     skills = stats_skills(skill_counts)
     stats = build_stats(df, per_job_skills, ai_jobs_df, prod_df, skills, generated_at)
     posting_list = build_list(df, generated_at)
+    return report, stats, posting_list
+
+
+def load_previous_report(path=None):
+    """
+    The last published report.json, or None on the first run. Read from
+    `path` when given, else from the Hugging Face dataset. A 404 means nothing
+    has been published yet; any other failure stops the run, because seeding
+    again would reset every chapter's baseline.
+    """
+    if path is not None:
+        try:
+            with Path(path).open(encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError) as exc:
+            raise SystemExit(f"Could not read the previous report {path}: {exc}")
+    try:
+        with urllib.request.urlopen(PREVIOUS_REPORT_URL, timeout=30) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return None
+        raise SystemExit(f"Could not fetch the previous report ({PREVIOUS_REPORT_URL}): HTTP {exc.code}")
+    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+        raise SystemExit(f"Could not fetch the previous report ({PREVIOUS_REPORT_URL}): {exc}")
+
+
+def build(out_dir, check=True, *, story_dry_run=False, story_force=None, previous_report=None, client=None):
+    """
+    Build and write the three files; returns (report, paths, story_log). With
+    story_dry_run nothing is written and paths is empty. Every failure, the
+    story's included, raises SystemExit before the first file is written.
+    """
+    report, stats, posting_list = compute_files()
 
     if check:
         problems = check_stats(report, stats)
@@ -652,12 +699,23 @@ def build(out_dir, check=True):
             )
         print("Self-check passed: the stats rows rebuild report.json's headline figures")
 
+    previous = load_previous_report(previous_report)
+    previous_story = previous.get("story") if isinstance(previous, dict) else None
+    try:
+        story, story_log = update_story(report, previous_story, dry_run=story_dry_run, force=story_force,
+                                        client=client)
+    except StoryError as exc:
+        raise SystemExit(f"Story update failed: {exc}")
+    report["story"] = story
+    if story_dry_run:
+        return report, [], story_log
+
     out_dir.mkdir(parents=True, exist_ok=True)
     paths = [out_dir / "report.json", out_dir / "postings_stats.json", out_dir / "postings_list.json"]
     write_json(paths[0], report, indent=2)
     write_json(paths[1], stats)
     write_json(paths[2], posting_list)
-    return report, paths
+    return report, paths, story_log
 
 
 def upload(paths, message):
@@ -678,15 +736,27 @@ if __name__ == "__main__":
     parser.add_argument("--upload", action="store_true", help="Publish the three files to the Hugging Face dataset repo")
     parser.add_argument("--no-check", action="store_true",
                         help="Skip the self-check that the stats rows rebuild report.json")
+    parser.add_argument("--story-dry-run", action="store_true",
+                        help="Show which chapters would go to the model and why; no model calls, no files written")
+    parser.add_argument("--story-force", choices=CHAPTER_IDS, metavar="CHAPTER_ID",
+                        help="Send this one chapter to the model even if no line was crossed (one paid call, for testing)")
+    parser.add_argument("--previous-report", metavar="PATH",
+                        help="Read the previous report.json from this file instead of Hugging Face")
     args = parser.parse_args()
+    if args.story_dry_run and args.upload:
+        parser.error("--story-dry-run writes nothing, so it cannot be combined with --upload")
 
-    report, paths = build(Path(args.out), check=not args.no_check)
+    report, paths, story_log = build(Path(args.out), check=not args.no_check, story_dry_run=args.story_dry_run,
+                                     story_force=args.story_force, previous_report=args.previous_report)
     src, ai, prod = report["source"], report["ai"], report["production"]
     print(f"Postings: {src['postings']:,} (raw {src['raw_postings']:,})")
     print(f"AI keyword: {ai['with_ai_keyword']['share']:.1%}, AI skill: {ai['with_ai_skill']['share']:.1%}")
     print(f"Requires production skills: {prod['requires']['share']:.1%}")
     for p in paths:
         print(f"Wrote {p} ({p.stat().st_size / 1024:,.0f} KB)")
+    if args.story_dry_run:
+        print("Story dry run: no model calls, no files written")
+    print(format_table(story_log, signals=args.story_dry_run))
 
     if args.upload:
         stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")

@@ -1,7 +1,8 @@
 # Weekly report export -> publish. Runs after the scraper's Monday scrape
 # (13:00 UTC in ds-google-job-search) and publishes report.json,
 # postings_stats.json and postings_list.json next to the dataset for the job
-# market pages.
+# market pages. ANTHROPIC_API_KEY is used only in a week when a chapter's
+# numbers clearly changed and its heading goes to the model (see README).
 name: Weekly report export
 
 on:
@@ -22,9 +23,10 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install -r requirements.txt huggingface_hub
+        run: pip install -r requirements.txt
 
       - name: Export and publish the report
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: python export_report.py --upload
