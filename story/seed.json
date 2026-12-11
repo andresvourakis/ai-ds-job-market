@@ -1,0 +1,46 @@
+{
+  "ai-mentions": {
+    "heading": "Most postings mention AI. Almost half name a specific skill.",
+    "takeaway": "The share that names a specific skill is the number to plan around: it is how often the job itself asks for AI work."
+  },
+  "ai-skills": {
+    "heading": "The skills behind the word.",
+    "takeaway": "AI skills are being added to the job, not swapped in for it."
+  },
+  "titles": {
+    "heading": "The job title rarely says AI.",
+    "takeaway": "Search by AI job titles and you miss most of the jobs that ask for AI."
+  },
+  "ai-level": {
+    "heading": "It is asked of mid-level and senior people.",
+    "takeaway": "Most of these roles are for people with some years of experience, not for newcomers."
+  },
+  "depth": {
+    "heading": "Most ask for one or two AI skills. A few ask for depth.",
+    "takeaway": "Postings that list six or more read like roles built around AI, not roles with AI added."
+  },
+  "pay": {
+    "heading": "Pay: a difference, not a premium.",
+    "takeaway": "Few postings state a salary, so read this as a signal, not a measurement."
+  },
+  "production-share": {
+    "heading": "Nearly half ask you to ship the model.",
+    "takeaway": "Building the model is only part of the job. Many employers also expect you to run it."
+  },
+  "work-vs-tool": {
+    "heading": "For deployment, they ask for the work, not the tool.",
+    "takeaway": "What they are hiring for is someone who can get a model running and keep it running."
+  },
+  "cloud": {
+    "heading": "Cloud is the one tool they do name.",
+    "takeaway": "If a posting names any tool for production work, it is most likely a cloud platform."
+  },
+  "production-level": {
+    "heading": "The ask grows from intern to tech lead.",
+    "takeaway": "The more senior the hands-on role, the more you are expected to own the model after the notebook."
+  },
+  "trend": {
+    "heading": "Steady, not rising.",
+    "takeaway": "It has been close to half of the job for as long as I have been counting."
+  }
+}
