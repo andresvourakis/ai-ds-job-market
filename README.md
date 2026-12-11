@@ -49,7 +49,13 @@ Opens at `http://localhost:8501`.
 poetry run python export_report.py
 ```
 
-Writes `output/report/report.json` (every number both pages show, plus the keyword lists and rules) and `output/report/postings_slim.json` (one short row per posting, no descriptions), using the same pipeline as the dashboard. A weekly workflow (`.github/workflows/weekly_report.yml`) runs it every Monday after the scrape and publishes both files to the Hugging Face dataset, where the job market page on futureproofds.com reads them.
+Writes three files to `output/report/`, using the same pipeline as the dashboard:
+
+- `report.json`: every number both pages show, plus the keyword lists and rules.
+- `postings_stats.json`: one compact row per posting with no text about it (date, level, skill ids, flags, title type, salary), so the site can filter and recount every chart.
+- `postings_list.json`: title, company, location and link per posting, in the same order, for the site's explorer. No descriptions.
+
+Before writing, a self-check recounts the report's headline figures from the stats rows and stops the run if any differ (`--no-check` skips it). A weekly workflow (`.github/workflows/weekly_report.yml`) runs the export every Monday after the scrape and publishes the three files to the Hugging Face dataset, where the job market pages on futureproofds.com read them.
 
 ## Data
 

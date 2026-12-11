@@ -1,26 +1,32 @@
 """
-Export every number behind both dashboard pages as two small JSON files.
+Export every number behind both dashboard pages as three small JSON files.
 
-The job market page on futureproofds.com tells the same story as this
-dashboard, but it cannot run Python, so it reads these files instead:
+The job market pages on futureproofds.com tell the same story as this
+dashboard, but they cannot run Python, so they read these files instead
+(schema_version 1 for all three; the contracts live in the site repo's plan
+for the job market page):
 
   - report.json: every headline, chart series, monthly trend and keyword list
-    the page shows (schema_version 1; the contract lives in the site repo's
-    plan for the job market page).
-  - postings_slim.json: one short row per deduplicated posting (title,
-    company, location, level, date, matched skills, link) for the page's
-    explorer. No descriptions.
+    the pages show.
+  - postings_stats.json: one compact row per deduplicated posting with no
+    text about it (date, level, skill ids, flags, title type bits, salary),
+    so the pages can filter and recount every chart.
+  - postings_list.json: title, company, location and link per posting, in the
+    same row order, for the pages' explorer. No descriptions, no ids.
 
 Every number comes from the same functions the dashboard calls (process_jobs
 -> clean_data -> extract_skills_per_job, build_ai_jobs_df, lib/production.py,
-lib/titles.py), over the full dataset with no date filter, so the page and the
-dashboard cannot disagree. Shares are fractions from 0 to 1 rounded to four
-decimals. The weekly workflow (.github/workflows/weekly_report.yml) runs this
-after the Monday scrape and publishes both files next to the dataset on
-Hugging Face. Nothing the Streamlit app reads is touched.
+lib/titles.py), over the full dataset with no date filter, so the pages and
+the dashboard cannot disagree. Shares are fractions from 0 to 1 rounded to
+four decimals. Before writing, a self-check recounts report.json's headline
+figures from the stats rows and fails the run if any differ, so the stats file
+can always rebuild the report. The weekly workflow
+(.github/workflows/weekly_report.yml) runs this after the Monday scrape and
+publishes the three files next to the dataset on Hugging Face. Nothing the
+Streamlit app reads is touched.
 
 Usage:
-    poetry run python export_report.py [--out output/report] [--upload]
+    poetry run python export_report.py [--out output/report] [--upload] [--no-check]
 """
 
 import argparse
@@ -33,6 +39,7 @@ import re
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 import pandas as pd
 import streamlit  # noqa: F401  (imported first so its loggers exist, see below)
@@ -398,38 +405,223 @@ def build_method():
 
 
 # ---------------------------------------------------------------------------
-# Postings for the explorer
+# Posting files: stats rows for the recounts, the list for the explorer
 # ---------------------------------------------------------------------------
+
+# Bits of a stats row's `flags`, as the postings_stats.json contract defines them.
+FLAG_AI_KEYWORD = 1
+FLAG_AI_SKILL = 2
+FLAG_REQUIRES_PRODUCTION = 4
+FLAG_MODEL_DEPLOYMENT = 8
+FLAG_NAMES_TOOL = 16
+
+# One bit per entry, lowest bit first; the names extract_ai_specialization returns.
+TITLE_TYPES = ["GenAI", "LLM", "NLP", "Agentic AI", "Machine Learning", "AI"]
+
+# Query parameters that only say where a click came from. utm_* goes everywhere;
+# the others are the tracking keys seen in the data (Greenhouse's gh_src,
+# LinkedIn's trackingId and refId) plus the ad click ids. Ambiguous keys such
+# as source, src and ref stay: on some job boards they are part of the link.
+TRACKING_KEYS = {"gh_src", "trackingid", "refid", "gclid", "fbclid", "msclkid"}
+
+
+def _is_tracking_key(key):
+    # Some links carry "&amp;" in place of "&", so the key reads "amp;utm_source".
+    key = key.lower()
+    if key.startswith("amp;"):
+        key = key[len("amp;"):]
+    return key.startswith("utm_") or key in TRACKING_KEYS
+
+
+def clean_link(link):
+    """
+    The link without tracking parameters. The query string is filtered piece
+    by piece and rejoined as it was, so the encoding of the parameters that
+    stay is untouched. If the result is not a usable http(s) URL, the
+    original is kept: a long link beats a broken one.
+    """
+    if not link:
+        return None
+    try:
+        parts = urlsplit(link)
+        kept = [p for p in parts.query.split("&") if p and not _is_tracking_key(p.split("=", 1)[0])]
+        cleaned = urlunsplit(parts._replace(query="&".join(kept)))
+        check = urlsplit(cleaned)
+    except ValueError:
+        return link
+    if check.scheme not in ("http", "https") or not check.netloc:
+        return link
+    return cleaned
+
 
 def posting_link(apply_options, share_link):
     for opt in apply_options or []:
         if isinstance(opt, dict) and opt.get("link"):
-            return opt["link"]
-    return share_link or None
+            return clean_link(opt["link"])
+    return clean_link(share_link) or None
 
 
-def build_postings(df, per_job_skills, prod_df):
+def stats_skills(skill_counts):
+    """Every skill that matches at least once, most frequent first (ties by name); the index is its id."""
+    return [name for name, count in sorted(skill_counts.items(), key=lambda kv: (-kv[1], kv[0])) if count > 0]
+
+
+def stats_kinds(skills):
+    """
+    Each skill's kind: 1 for the Artificial Intelligence category, 2 for a
+    production practice, tool or cloud platform, 0 for the rest. A skill in
+    both groups counts as AI.
+    """
     ai_set = set(keyword_categories.get(AI_CATEGORY, []))
+    production_set = production.all_production_skills()
+    return [1 if name in ai_set else 2 if name in production_set else 0 for name in skills]
+
+
+def build_stats(df, per_job_skills, ai_jobs_df, prod_df, skills, generated_at):
+    """One row per posting: [date, level, [skill ids], flags, title_type_bits, salary_mid]."""
+    skill_id = {name: i for i, name in enumerate(skills)}
+    level_id = {level: i for i, level in enumerate(SENIORITY_ORDER)}
+    title_bit = {name: 1 << i for i, name in enumerate(TITLE_TYPES)}
+
+    # The same AI tests build_ai uses: any AI-category skill, and any besides bare "AI".
+    ai_skills_by_idx = ai_jobs_df['ai_skills'].to_dict()
+
     rows = []
-    for (idx, job), skills in zip(df.iterrows(), per_job_skills):
+    for (idx, job), found in zip(df.iterrows(), per_job_skills):
         date = job['posted_at_date']
-        rows.append({
-            "id": job['job_id'],
-            "title": job['title'],
-            "company": job['company_name'],
-            "location": job['location'],
-            "level": normalize_job_title(job['title'])[0],
-            "date": date.strftime("%Y-%m-%d") if pd.notna(date) else None,
-            "ai_skills": sorted(s for s in skills if s in ai_set),
-            "production_skills": list(prod_df.at[idx, 'production_skills']),
-            "link": posting_link(job['apply_options'], job['share_link']),
-        })
-    return rows
+        ai_found = ai_skills_by_idx.get(idx, [])
+
+        flags = 0
+        if ai_found:
+            flags |= FLAG_AI_KEYWORD
+        if any(s != 'AI' for s in ai_found):
+            flags |= FLAG_AI_SKILL
+        if prod_df.at[idx, 'requires_production']:
+            flags |= FLAG_REQUIRES_PRODUCTION
+        if production.mentions_model_deployment(job['description']):
+            flags |= FLAG_MODEL_DEPLOYMENT
+        if prod_df.at[idx, 'names_tool']:
+            flags |= FLAG_NAMES_TOOL
+
+        title_bits = 0
+        for spec in extract_ai_specialization(job['title']):
+            title_bits |= title_bit.get(spec, 0)
+
+        salary = job['salary_mid']
+        rows.append([
+            int(date.strftime("%Y%m%d")) if pd.notna(date) else None,
+            level_id[normalize_job_title(job['title'])[0]],
+            sorted(skill_id[s] for s in found),
+            flags,
+            title_bits,
+            int(round(salary)) if pd.notna(salary) else None,
+        ])
+
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "generated_at": generated_at,
+        "levels": SENIORITY_ORDER,
+        "skills": skills,
+        "skill_kind": stats_kinds(skills),
+        "title_types": TITLE_TYPES,
+        "rows": rows,
+    }
+
+
+def build_list(df, generated_at):
+    """One row per posting, in the stats file's order: [title, company, location, link]."""
+    rows = [
+        [job['title'], job['company_name'], job['location'], posting_link(job['apply_options'], job['share_link'])]
+        for _, job in df.iterrows()
+    ]
+    return {"schema_version": SCHEMA_VERSION, "generated_at": generated_at, "rows": rows}
+
+
+# ---------------------------------------------------------------------------
+# Self-check: the stats rows must rebuild report.json's headline figures
+# ---------------------------------------------------------------------------
+
+def check_stats(report, stats):
+    """
+    Recount report.json's headline figures from the stats rows alone and
+    return one line per figure that differs (an empty list means they all
+    match). This is the same recount the site does, so a mismatch here would
+    be a filter on the page disagreeing with a headline number.
+    """
+    rows = stats["rows"]
+    skills = stats["skills"]
+    levels = stats["levels"]
+    skill_id = {name: i for i, name in enumerate(skills)}
+    skill_sets = [set(r[2]) for r in rows]
+    n = len(rows)
+    ai, prod = report["ai"], report["production"]
+    problems = []
+
+    def expect(label, got, want):
+        if got != want:
+            problems.append(f"{label}: stats give {got}, report.json has {want}")
+
+    def count_flag(bit):
+        return sum(1 for r in rows if r[3] & bit)
+
+    def count_skill(name):
+        i = skill_id.get(name)
+        return 0 if i is None else sum(1 for s in skill_sets if i in s)
+
+    expect("postings", n, report["source"]["postings"])
+
+    n_ai = count_flag(FLAG_AI_KEYWORD)
+    n_specific = count_flag(FLAG_AI_SKILL)
+    expect("with_ai_keyword", n_ai, ai["with_ai_keyword"]["count"])
+    expect("with_ai_skill", n_specific, ai["with_ai_skill"]["count"])
+    expect("only_bare_ai", n_ai - n_specific, ai["only_bare_ai"]["count"])
+    expect("production requires", count_flag(FLAG_REQUIRES_PRODUCTION), prod["requires"]["count"])
+    expect("names_tool_share", share(count_flag(FLAG_NAMES_TOOL), n), prod["names_tool_share"])
+
+    # Top skills count the phrase match only, so Model Deployment is its skill id here.
+    for row in ai["top_skills"]:
+        expect(f"top skill {row['name']}", count_skill(row["name"]), row["count"])
+
+    # The practices chart counts Model Deployment by phrase or by the broad pattern.
+    deploy_id = skill_id.get("Model Deployment")
+    practices = {}
+    for name in production.practice_skills():
+        if name == "Model Deployment":
+            count = sum(1 for r, s in zip(rows, skill_sets) if deploy_id in s or r[3] & FLAG_MODEL_DEPLOYMENT)
+        else:
+            count = count_skill(name)
+        if count:
+            practices[name] = count
+    expect("production practices", practices, {row["name"]: row["count"] for row in prod["practices"]})
+
+    ai_rows = [r for r in rows if r[3] & FLAG_AI_KEYWORD]
+    level_counts = Counter(levels[r[1]] for r in ai_rows)
+    for row in ai["seniority"]:
+        expect(f"AI seniority {row['level']}", level_counts.get(row["level"], 0), row["count"])
+
+    n_general = sum(1 for r in ai_rows if r[4] == 0)
+    expect("title_type general", n_general, ai["title_type"]["general"]["count"])
+    expect("title_type specialized", len(ai_rows) - n_general, ai["title_type"]["specialized"]["count"])
+
+    months = Counter(f"{r[0] // 10000:04d}-{r[0] // 100 % 100:02d}" for r in rows if r[0] is not None)
+    monthly = {m: c for m, c in months.items() if c >= production.MIN_POSTINGS_PER_MONTH}
+    expect("AI monthly postings", monthly, {row["month"]: row["postings"] for row in ai["monthly"]})
+    expect("production monthly postings", monthly, {row["month"]: row["postings"] for row in prod["monthly"]})
+
+    return problems
 
 
 # ---------------------------------------------------------------------------
 
-def build(out_dir):
+def write_json(path, data, indent=None):
+    with path.open("w", encoding="utf-8") as f:
+        if indent:
+            json.dump(data, f, indent=indent, ensure_ascii=False)
+        else:
+            json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+
+
+def build(out_dir, check=True):
     data = fetch_job_data()
     raw_jobs = data["jobs"]
     df = clean_data(process_jobs(raw_jobs))
@@ -438,24 +630,34 @@ def build(out_dir):
     ai_jobs_df = build_ai_jobs_df(df, per_job_skills, set(keyword_categories.get(AI_CATEGORY, [])))
     prod_df = production.build_production_jobs_df(df, per_job_skills)
 
+    generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     report = {
         "schema_version": SCHEMA_VERSION,
-        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "generated_at": generated_at,
         "source": build_source(df, len(raw_jobs), data.get("search_metadata", {})),
         "ai": build_ai(df, skill_counts, ai_jobs_df),
         "production": build_production(prod_df),
         "method": build_method(),
     }
-    postings = build_postings(df, per_job_skills, prod_df)
+    skills = stats_skills(skill_counts)
+    stats = build_stats(df, per_job_skills, ai_jobs_df, prod_df, skills, generated_at)
+    posting_list = build_list(df, generated_at)
+
+    if check:
+        problems = check_stats(report, stats)
+        if problems:
+            raise SystemExit(
+                "Self-check failed: postings_stats.json does not rebuild report.json.\n  "
+                + "\n  ".join(problems)
+            )
+        print("Self-check passed: the stats rows rebuild report.json's headline figures")
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    report_path = out_dir / "report.json"
-    postings_path = out_dir / "postings_slim.json"
-    with report_path.open("w", encoding="utf-8") as f:
-        json.dump(report, f, indent=2, ensure_ascii=False)
-    with postings_path.open("w", encoding="utf-8") as f:
-        json.dump(postings, f, ensure_ascii=False, separators=(",", ":"))
-    return report, report_path, postings_path
+    paths = [out_dir / "report.json", out_dir / "postings_stats.json", out_dir / "postings_list.json"]
+    write_json(paths[0], report, indent=2)
+    write_json(paths[1], stats)
+    write_json(paths[2], posting_list)
+    return report, paths
 
 
 def upload(paths, message):
@@ -471,19 +673,22 @@ def upload(paths, message):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--out", default="output/report", help="Folder for report.json and postings_slim.json")
-    parser.add_argument("--upload", action="store_true", help="Publish both files to the Hugging Face dataset repo")
+    parser.add_argument("--out", default="output/report",
+                        help="Folder for report.json, postings_stats.json and postings_list.json")
+    parser.add_argument("--upload", action="store_true", help="Publish the three files to the Hugging Face dataset repo")
+    parser.add_argument("--no-check", action="store_true",
+                        help="Skip the self-check that the stats rows rebuild report.json")
     args = parser.parse_args()
 
-    report, report_path, postings_path = build(Path(args.out))
+    report, paths = build(Path(args.out), check=not args.no_check)
     src, ai, prod = report["source"], report["ai"], report["production"]
     print(f"Postings: {src['postings']:,} (raw {src['raw_postings']:,})")
     print(f"AI keyword: {ai['with_ai_keyword']['share']:.1%}, AI skill: {ai['with_ai_skill']['share']:.1%}")
     print(f"Requires production skills: {prod['requires']['share']:.1%}")
-    for p in (report_path, postings_path):
+    for p in paths:
         print(f"Wrote {p} ({p.stat().st_size / 1024:,.0f} KB)")
 
     if args.upload:
         stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        upload([report_path, postings_path], f"Weekly report {stamp}: {src['postings']} postings")
+        upload(paths, f"Weekly report {stamp}: {src['postings']} postings")
         print(f"Published to https://huggingface.co/datasets/{HF_REPO_ID}")

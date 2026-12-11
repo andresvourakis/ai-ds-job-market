@@ -1,6 +1,7 @@
 # Weekly report export -> publish. Runs after the scraper's Monday scrape
-# (13:00 UTC in ds-google-job-search) and publishes report.json and
-# postings_slim.json next to the dataset for the job market page.
+# (13:00 UTC in ds-google-job-search) and publishes report.json,
+# postings_stats.json and postings_list.json next to the dataset for the job
+# market pages.
 name: Weekly report export
 
 on:
