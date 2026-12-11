@@ -31,3 +31,22 @@ make run       # Run the dashboard
 - **Context rules**: a few ambiguous bare words ("orchestration", "guardrails", "tracing") only count when an unambiguous AI term appears within 100 characters (`CONTEXT_RULES` and `iter_skill_matches()` in `analyse_job_market.py`). Every page goes through `extract_skills_per_job()`, so the rule applies everywhere. **audit_ai_keywords.py** shows matched (or, with `--rejected`, dropped) snippets per AI keyword; decisions are recorded in `docs/ai_keyword_audit.md`.
 - **`keyword_groups`** maps skill variations to canonical names (e.g., "postgresql", "psql" → "SQL"). **`keyword_categories`** organizes skills into display categories for the UI. These two serve different purposes: groups aggregate for counting, categories separate for display.
 - **Deduplication** in `clean_data()` matches on title + company + first half of description to identify semantic duplicates.
+
+## The story package
+
+`story/` keeps the chapter headings and takeaways of the job market pages on futureproofds.com true to the data. `export_report.py` calls it after the self-check and writes its result into `report.json` under `story`. Each week code compares each chapter's numbers with the numbers its text was written for; only when a line is crossed does that one chapter go to a model, which may keep, edit or rewrite the text. If any chapter has no valid text after two tries, the export stops before writing any file. The rule table is in the README, "How the chapter headings are decided".
+
+- **story/chapters.py**: the eleven chapters, the numbers each heading depends on, the clear-change lines, the prompt examples and the direction checks.
+- **story/rewrite.py**: the one model call per changed chapter and the checks its answer must pass.
+- **story/seed.json**: the starting text per chapter. An edit here reaches the page without a model call, and is checked like a model's answer.
+- **check_story.py** (repo root): plain Python checks of the rules, the answer checks and every path through `update_story`, including the abort path. The model is a stub.
+
+Flags on `export_report.py`:
+
+- `--story-dry-run`: show which chapters would go to the model and why; no model calls, no files written. Cannot be combined with `--upload`.
+- `--story-force CHAPTER_ID`: send one chapter to the model even if no line was crossed. One paid call, for testing.
+- `--previous-report PATH`: read the previous `report.json` from a file instead of Hugging Face.
+
+Checks make no paid calls: `check_story.py` and `--story-dry-run` never touch the network or the Anthropic API. Only a real export with a crossed line, or `--story-force`, calls the model.
+
+Cost guardrails in `story/rewrite.py`, kept for every paid call: a hard `max_tokens` (`MAX_TOKENS`), no SDK retries (the client in `story/__init__.py` is made with `max_retries=0` and a 60 second timeout), one usage line per call on stderr (tokens, elapsed, stop reason), and one explicit retry only. The weekly workflow needs the `ANTHROPIC_API_KEY` secret.
