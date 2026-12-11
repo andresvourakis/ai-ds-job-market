@@ -67,19 +67,19 @@ Each chapter's text is stored with the numbers it was written for. Every week, c
 
 | Chapter | Line |
 | --- | --- |
-| AI mentions | The share mentioning AI, or the share naming a specific AI skill, moves 5 points or crosses half |
+| AI mentions | The share mentioning AI, or the share naming a specific AI skill, moves 5 points, or crosses half while moving at least 2 points |
 | The skills | The three most named AI skills change or reorder, or Python, machine learning and SQL stop being the top three overall |
-| Job titles | The share of AI postings with an ordinary title moves 7 points or crosses half |
+| Job titles | The share of AI postings with an ordinary title moves 7 points, or crosses half while moving at least 2 points |
 | Level | The two largest levels change, or their combined share moves 7 points |
-| Depth | The share listing one or two AI skills moves 7 points or crosses half, or the share listing six or more moves 5 points |
+| Depth | The share listing one or two AI skills moves 7 points, or crosses half while moving at least 2 points, or the share listing six or more moves 5 points |
 | Pay | The average pay difference moves 5 points or changes direction |
-| Production | The share asking for production work moves 5 points or crosses half |
+| Production | The share asking for production work moves 5 points, or crosses half while moving at least 2 points |
 | Work vs tool | The number of areas where a tool is named more than the work changes, or the deployment gap moves 7 points |
 | Cloud | The most named cloud changes, or its lead over the most named other tool moves 7 points or disappears |
 | Production level | The level with the highest share changes, or the gap between interns and seniors moves 7 points |
-| Over time | The trend over the last six full months changes class: rising, steady or falling (more than 1 point a month either way) |
+| Over time | The trend over the last six full months changes class (rising, steady or falling, more than 1 point a month either way) and the slope moves at least 0.3 points a month |
 
-"Moves N points" means N points or more away from the number the text was written for. The lines live in `story/chapters.py`; the starting text is `story/seed.json`, used for any chapter that has no published text yet.
+"Moves N points" means N points or more away from the number the text was written for. The extra 2 points on crossing half, and 0.3 points a month on the trend, stop a number that sits right at a line from sending the chapter to the model every week. The lines live in `story/chapters.py`; the starting text is `story/seed.json`, used for any chapter that has no published text yet and again whenever its text in `seed.json` is edited, so a hand edit there always reaches the page without a model call. Edited seed text is checked like a model's answer; if the numbers contradict it, the run stops instead of publishing it.
 
 Every answer is checked in code before it can be published: plain words, no digits (the numbers live in the text below the heading), no dashes as punctuation, a heading of at most 70 characters and a takeaway of at most 160, at most two sentences each, none of a short list of hype words, and no claim the numbers contradict (for example, the trend text may not say "rising" while the trend is steady, and "most" needs a share of half or more). A refusal, a cut-off or malformed answer, an error, or a failed check counts as a failed attempt, and the chapter gets one more try with the problems listed.
 

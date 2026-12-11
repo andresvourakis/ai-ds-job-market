@@ -236,6 +236,8 @@ def rewrite_chapter(chapter, old_entry, current_signals, reasons, client):
         if not problems:
             return {"decision": parsed["decision"], "heading": parsed["heading"],
                     "takeaway": parsed["takeaway"], "usage": usage_log}
+        if not problem:
+            print(f"story: {chapter.id} attempt {attempt} rejected: {'; '.join(problems)}", file=sys.stderr)
         failures.append(f"attempt {attempt}: " + "; ".join(problems))
         message = (base_message + "\n\nYour previous answer was rejected:\n"
                    + "\n".join(f"- {p}" for p in problems)

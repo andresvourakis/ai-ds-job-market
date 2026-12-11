@@ -13,7 +13,9 @@ Usage:
     poetry run python check_story.py
 """
 
+import contextlib
 import copy
+import io
 import json
 import sys
 import tempfile
@@ -152,10 +154,14 @@ def check_move_rule(chapter_id, key, base, points, half):
     down = round(base - points, 1)
     check(f"{chapter_id}: {key} down {points:g} points is a change", bool(crossed(chapter_id, b, **{key: down})))
     if half:
-        h = {**b, key: 49.9}
-        check(f"{chapter_id}: {key} 49.9 to 50.0 crosses half", bool(crossed(chapter_id, h, **{key: 50.0})))
-        check(f"{chapter_id}: {key} 50.0 to 49.9 crosses half", bool(crossed(chapter_id, {**b, key: 50.0}, **{key: 49.9})))
-        check(f"{chapter_id}: {key} 50.0 to 50.9 stays on one side", crossed(chapter_id, {**b, key: 50.0}, **{key: 50.9}) == [])
+        def at(value):
+            return {**b, key: value}
+        check(f"{chapter_id}: {key} 49.9 to 50.0 crosses half by too little (flapping)", crossed(chapter_id, at(49.9), **{key: 50.0}) == [])
+        check(f"{chapter_id}: {key} 50.0 to 49.9 crosses half by too little (flapping)", crossed(chapter_id, at(50.0), **{key: 49.9}) == [])
+        check(f"{chapter_id}: {key} 49.0 to 50.9 crosses half by 1.9 points, no change", crossed(chapter_id, at(49.0), **{key: 50.9}) == [])
+        check(f"{chapter_id}: {key} 49.0 to 51.0 crosses half by 2 points, a change", bool(crossed(chapter_id, at(49.0), **{key: 51.0})))
+        check(f"{chapter_id}: {key} 51.0 to 48.9 crosses half by 2.1 points, a change", bool(crossed(chapter_id, at(51.0), **{key: 48.9})))
+        check(f"{chapter_id}: {key} 50.0 to 50.9 stays on one side", crossed(chapter_id, at(50.0), **{key: 50.9}) == [])
 
 
 def check_rules():
@@ -219,11 +225,16 @@ def check_rules():
     check("production-level: today's top level is Tech Lead", b["top_level"] == "Tech Lead", str(b))
     check("production-level: a new top level is a change", bool(crossed("production-level", b, top_level="Staff+")))
 
-    # Production 5: the class only.
-    b = {"trend_class": "steady", "trend_slope": 0.9, "trend_months": [], "trend_low": 0, "trend_high": 0}
-    check("trend: steady to steady is no change", crossed("trend", b, trend_class="steady", trend_slope=-0.9) == [])
+    # Production 5: the class changes and the slope moves at least 0.3 points a month.
+    b = {"trend_class": "steady", "trend_slope": -0.96, "trend_months": [], "trend_low": 0, "trend_high": 0}
+    check("trend: steady to steady is no change", crossed("trend", b, trend_class="steady", trend_slope=0.9) == [])
+    check("trend: -0.96 steady to -1.05 falling is flapping, no change", crossed("trend", b, trend_class="falling", trend_slope=-1.05) == [])
+    check("trend: -0.96 steady to -1.25 falling (0.29) is no change", crossed("trend", b, trend_class="falling", trend_slope=-1.25) == [])
+    check("trend: -0.96 steady to -1.26 falling (0.30) is a change", bool(crossed("trend", b, trend_class="falling", trend_slope=-1.26)))
+    check("trend: -0.96 steady to -1.5 falling is a change", bool(crossed("trend", b, trend_class="falling", trend_slope=-1.5)))
     check("trend: steady to rising is a change", bool(crossed("trend", b, trend_class="rising", trend_slope=1.1)))
-    check("trend: steady to falling is a change", bool(crossed("trend", b, trend_class="falling", trend_slope=-1.1)))
+    back = {**b, "trend_class": "falling", "trend_slope": -1.05}
+    check("trend: -1.05 falling back to -0.96 steady is flapping, no change", crossed("trend", back, trend_class="steady", trend_slope=-0.96) == [])
 
     # Every chapter: identical numbers never trigger.
     signals = {c.id: c.signals(fixture_report()) for c in CHAPTERS}
@@ -413,6 +424,9 @@ def check_paths():
     check("rewrite path: new text stored", entry["heading"] == answer["heading"] and entry["source"] == "model"
           and entry["model"] == "claude-opus-5-5")
     check("rewrite path: baseline moves to today's numbers", entry["baseline"]["production_share"] == 53.0)
+    check("rewrite path: the seed text it descends from is carried along",
+          entry["seed_heading"] == previous["production-share"]["seed_heading"]
+          and entry["seed_takeaway"] == previous["production-share"]["seed_takeaway"])
     check("rewrite path: other chapters untouched",
           all(block2[cid] == previous[cid] for cid in previous if cid != "production-share"))
     call = stub.calls[0]
@@ -439,7 +453,12 @@ def check_paths():
     # Retry: one invalid answer, then a valid one.
     bad = {**answer, "heading": "More than 50% ask you to ship the model."}
     stub = StubClient([bad, answer])
-    block4, log = story.update_story(moved, previous, client=stub)
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        block4, log = story.update_story(moved, previous, client=stub)
+    check("retry path: the rejected attempt's problems go to stderr on one line",
+          any(line.startswith("story: production-share attempt 1 rejected:") and "digit" in line
+              for line in err.getvalue().splitlines()), err.getvalue())
     check("retry path: two calls, success", len(stub.calls) == 2 and block4["production-share"]["heading"] == answer["heading"])
     check("retry path: the second message names the problem", "rejected" in stub.calls[1]["messages"][0]["content"]
           and "digit" in stub.calls[1]["messages"][0]["content"])
@@ -466,6 +485,57 @@ def check_paths():
     row = next(r for r in log if r["chapter"] == "production-share")
     check("dry run: flags the chapter and makes no call", row["action"] == "would ask the model" and no_call.calls == 0)
     check("dry run: carries the previous text untouched", block5 == previous)
+
+    # Reseed: an edited seed.json text replaces the published text, no call.
+    original_seed = story.load_seed
+    edited = copy.deepcopy(seed)
+    edited["cloud"]["heading"] = "Cloud is the tool they name most often."
+    edited_block = copy.deepcopy(block2)  # production-share holds model text here
+    story.load_seed = lambda: copy.deepcopy(edited)
+    try:
+        no_call = NoCallClient()
+        block6, log = story.update_story(moved, edited_block, client=no_call)
+        actions = {r["chapter"]: r["action"] for r in log}
+        check("reseed path: the edited chapter is reseeded", actions["cloud"] == "reseeded"
+              and next(r for r in log if r["chapter"] == "cloud")["reasons"] == ["seed.json was edited"], str(actions))
+        check("reseed path: zero calls", no_call.calls == 0)
+        check("reseed path: new text, source seed, today's baseline",
+              block6["cloud"]["heading"] == edited["cloud"]["heading"] and block6["cloud"]["source"] == "seed"
+              and block6["cloud"]["seed_heading"] == edited["cloud"]["heading"]
+              and block6["cloud"]["baseline"] == BY_ID["cloud"].signals(moved))
+        check("reseed path: other chapters carried over, model text included",
+              all(actions[cid] == "unchanged" for cid in actions if cid != "cloud")
+              and block6["production-share"] == edited_block["production-share"])
+        _, log = story.update_story(moved, block6, client=NoCallClient())
+        check("reseed path: next week is unchanged", all(r["action"] == "unchanged" for r in log))
+
+        legacy = copy.deepcopy(previous)
+        del legacy["titles"]["seed_heading"]
+        story.load_seed = original_seed
+        _, log = story.update_story(report, legacy, client=NoCallClient())
+        check("reseed path: an entry with no stored seed text is reseeded",
+              next(r for r in log if r["chapter"] == "titles")["action"] == "reseeded")
+
+        contradicting = copy.deepcopy(seed)
+        contradicting["production-share"]["heading"] = "Most ask you to ship the model."
+        story.load_seed = lambda: copy.deepcopy(contradicting)
+        for name, prev in [("a reseed", previous), ("a first seed", None)]:
+            try:
+                story.update_story(report, prev, client=NoCallClient())
+                check(f"reseed path: {name} the numbers contradict aborts", False, "no error raised")
+            except StoryError as exc:
+                check(f"reseed path: {name} the numbers contradict aborts",
+                      "production-share" in str(exc) and "contradicts" in str(exc), str(exc))
+        bad_seed = copy.deepcopy(seed)
+        bad_seed["pay"]["takeaway"] = "Few postings, about 30%, state a salary."
+        story.load_seed = lambda: copy.deepcopy(bad_seed)
+        try:
+            story.update_story(report, previous, client=NoCallClient())
+            check("reseed path: an edited seed with a digit aborts", False, "no error raised")
+        except StoryError as exc:
+            check("reseed path: an edited seed with a digit aborts", "pay" in str(exc) and "digit" in str(exc), str(exc))
+    finally:
+        story.load_seed = original_seed
 
     # Force: one call on a chapter whose numbers did not move.
     stub = StubClient([{"decision": "keep", **{k: previous["trend"][k] for k in ("heading", "takeaway")}}])
@@ -508,6 +578,20 @@ def check_build_abort():
             written, paths, log = export_report.build(out, check=False, previous_report=prev_path, client=no_call)
             saved = json.loads((out / "report.json").read_text(encoding="utf-8"))
             check("build: unchanged week writes the carried story", saved["story"] == previous_block and no_call.calls == 0)
+
+            original_seed = story.load_seed
+            contradicting = story.load_seed()
+            contradicting["production-share"]["heading"] = "Most ask you to ship the model."
+            story.load_seed = lambda: copy.deepcopy(contradicting)
+            out3 = Path(tmp) / "out3"
+            try:
+                export_report.build(out3, check=False, previous_report=prev_path, client=NoCallClient())
+                check("build: an edited seed the numbers contradict stops the run", False, "build returned")
+            except SystemExit as exc:
+                check("build: an edited seed the numbers contradict stops the run",
+                      "production-share" in str(exc) and not out3.exists(), str(exc))
+            finally:
+                story.load_seed = original_seed
 
             missing = Path(tmp) / "missing.json"
             try:
