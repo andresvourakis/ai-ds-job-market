@@ -3,9 +3,12 @@ Headings that keep up with the data.
 
 update_story() gives report.json its `story` block: a heading and a takeaway
 per chapter, each with the numbers it was written for (`baseline`). A chapter
-with no earlier text starts from story/seed.json. A chapter whose numbers
-have not crossed any line (story/chapters.py) keeps its text untouched; that
-is the normal week and costs nothing. A chapter whose numbers have crossed a
+with no earlier text starts from story/seed.json, and so does one whose
+seed.json text was edited since it was seeded (each entry stores the seed
+text it descends from), so hand edits to seed.json always reach the page.
+Seed text is checked like a model's answer before it is used. A chapter
+whose numbers have not crossed any line (story/chapters.py) keeps its text
+untouched; that is the normal week and costs nothing. A chapter whose numbers have crossed a
 line gets one model call (story/rewrite.py) that keeps, edits or rewrites the
 text; the new text, the model's id and today's numbers as the new baseline are
 stored, so a "keep" does not trigger again next week. The comparison is always
@@ -21,7 +24,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from story.chapters import BY_ID, CHAPTER_IDS, CHAPTERS
-from story.rewrite import MODEL, StoryError, rewrite_chapter, validate
+from story.rewrite import (
+    HEADING_MAX,
+    MODEL,
+    TAKEAWAY_MAX,
+    StoryError,
+    rewrite_chapter,
+    text_problems,
+    validate,
+)
 
 __all__ = ["CHAPTER_IDS", "StoryError", "format_table", "load_seed", "make_client", "update_story", "validate"]
 
@@ -60,6 +71,25 @@ def _missing_baseline(entry, current):
     return []
 
 
+def _seed_entry(chapter, text, current, now):
+    """
+    A story entry holding the seed text, with today's numbers as its baseline
+    and the seed text it descends from, so a later edit to seed.json is seen.
+    The seed text must pass the same writing rules and direction check as a
+    model's answer: a hand edit the data contradicts is never published.
+    """
+    problems = (text_problems("heading", text["heading"], HEADING_MAX)
+                + text_problems("takeaway", text["takeaway"], TAKEAWAY_MAX))
+    if chapter.direction_check:
+        verdict = chapter.direction_check(current, text["heading"], text["takeaway"])
+        if verdict:
+            problems.append(f"the text contradicts the numbers now: {verdict}")
+    if problems:
+        raise StoryError(f"{chapter.id}: the text in story/seed.json cannot be published: {'; '.join(problems)}")
+    return {"heading": text["heading"], "takeaway": text["takeaway"], "written_at": now, "baseline": current,
+            "source": "seed", "seed_heading": text["heading"], "seed_takeaway": text["takeaway"]}
+
+
 def update_story(report, previous_story, *, dry_run=False, force=None, client=None):
     """
     Return (story_block, log). `previous_story` is the `story` block of the
@@ -81,10 +111,16 @@ def update_story(report, previous_story, *, dry_run=False, force=None, client=No
         current = chapter.signals(report)
         old = previous_story.get(chapter.id)
         row = {"chapter": chapter.id, "signals": current, "reasons": [], "usage": []}
+        text = seed[chapter.id]
 
-        if old is None:
-            seeded = {"heading": seed[chapter.id]["heading"], "takeaway": seed[chapter.id]["takeaway"],
-                      "written_at": now, "baseline": current, "source": "seed"}
+        # A chapter with no text yet, or whose seed.json text was edited since
+        # its text was seeded, takes the seed text as it is. No model call.
+        if old is None or old.get("seed_heading") != text["heading"] or old.get("seed_takeaway") != text["takeaway"]:
+            seeded = _seed_entry(chapter, text, current, now)
+            if old is not None:
+                block[chapter.id] = seeded
+                log.append({**row, "action": "reseeded", "reasons": ["seed.json was edited"]})
+                continue
             if force != chapter.id:
                 block[chapter.id] = seeded
                 log.append({**row, "action": "seeded", "reasons": ["no earlier text; starting text from story/seed.json"]})
@@ -113,7 +149,8 @@ def update_story(report, previous_story, *, dry_run=False, force=None, client=No
             log.append({**row, "action": "failed", "reasons": reasons, "usage": getattr(error, "usage", [])})
             raise
         block[chapter.id] = {"heading": result["heading"], "takeaway": result["takeaway"], "written_at": now,
-                             "baseline": current, "source": "model", "model": MODEL}
+                             "baseline": current, "source": "model", "model": MODEL,
+                             "seed_heading": old["seed_heading"], "seed_takeaway": old["seed_takeaway"]}
         log.append({**row, "action": ACTIONS[result["decision"]], "reasons": reasons, "usage": result["usage"]})
 
     return block, log
