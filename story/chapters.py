@@ -316,9 +316,9 @@ def _depth_signals(report):
 
 
 def _depth_crossed(b, c):
-    return (_move_reasons("The share of AI postings listing one or two AI skills",
+    return (_move_reasons("The share of AI postings listing one or two AI terms",
                           b["one_or_two_share"], c["one_or_two_share"], 7, half=True)
-            + _move_reasons("The share listing six or more AI skills",
+            + _move_reasons("The share listing six or more AI terms",
                             b["six_or_more_share"], c["six_or_more_share"], 5))
 
 
@@ -551,40 +551,41 @@ CHAPTERS = [
         examples=[
             Example("Mid-level and senior are still the two largest levels; their combined share fell by several points.",
                     "keep",
-                    "It is asked of mid-level and senior people.",
-                    "Most of these roles are for people with some years of experience, not for newcomers."),
-            Example("Senior and staff level are now the two largest levels.",
+                    "AI shows up at every level.",
+                    "AI postings are spread across levels much like all Data Scientist postings."),
+            Example("Senior and staff level are now the two largest levels, and junior roles are still there.",
                     "edit",
-                    "It is asked of senior and staff level people.",
-                    "Most of these roles are for people with several years of experience, not for newcomers."),
-            Example("Junior roles are now one of the two largest levels.",
+                    "AI shows up at every level, most often at senior.",
+                    "AI postings lean toward senior roles, though every level still asks for it."),
+            Example("Senior and staff level now make up most postings that mention AI, and junior roles are rare.",
                     "rewrite",
-                    "It is asked of newcomers as well as experienced people.",
-                    "Junior roles now sit near the top of the list, so AI skills are no longer only expected after years of experience."),
+                    "AI is now asked mostly of senior people.",
+                    "Most postings that mention AI are now for senior and staff level roles, so AI work is expected after some years of experience."),
         ],
     ),
     Chapter(
         id="depth",
-        about="How many different AI skills a posting that mentions AI lists, from one or two to six or more.",
+        about=("How many different AI terms a posting that mentions AI lists, from one or two to six or more. "
+               "The word AI on its own counts as a term, so these are terms, not skills."),
         labels={
-            "one_or_two_share": "share of postings that mention AI listing one or two AI skills (%)",
-            "six_or_more_share": "share listing six or more AI skills (%)",
+            "one_or_two_share": "share of postings that mention AI listing one or two AI terms (%)",
+            "six_or_more_share": "share listing six or more AI terms (%)",
         },
         signals=_depth_signals,
         crossed=_depth_crossed,
         direction_check=half_check("one_or_two_share"),
         examples=[
-            Example("The share listing one or two AI skills fell by several points but is still well above half.",
+            Example("The share listing one or two AI terms fell by several points but is still well above half.",
                     "keep",
-                    "Most ask for one or two AI skills. A few ask for depth.",
+                    "Most list one or two AI terms. A few ask for depth.",
                     "Postings that list six or more read like roles built around AI, not roles with AI added."),
-            Example("The share listing six or more AI skills grew clearly, while one or two is still the usual ask.",
+            Example("The share listing six or more AI terms grew clearly, while one or two is still the usual ask.",
                     "edit",
-                    "Most ask for one or two AI skills. More now ask for depth.",
+                    "Most list one or two AI terms. More now ask for depth.",
                     "Postings that list six or more read like roles built around AI, not roles with AI added."),
-            Example("Fewer than half now list one or two AI skills; three or more is now the usual ask.",
+            Example("Fewer than half now list one or two AI terms; three or more is now the usual ask.",
                     "rewrite",
-                    "Most AI postings now ask for several AI skills.",
+                    "Most AI postings now list several AI terms.",
                     "AI is becoming a larger part of these roles, not a single line in the list of requirements."),
         ],
     ),

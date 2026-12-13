@@ -12,11 +12,11 @@
     "takeaway": "Search by AI job titles and you miss most of the jobs that ask for AI."
   },
   "ai-level": {
-    "heading": "It is asked of mid-level and senior people.",
-    "takeaway": "Most of these roles are for people with some years of experience, not for newcomers."
+    "heading": "AI shows up at every level.",
+    "takeaway": "AI postings are spread across levels much like all Data Scientist postings."
   },
   "depth": {
-    "heading": "Most ask for one or two AI skills. A few ask for depth.",
+    "heading": "Most list one or two AI terms. A few ask for depth.",
     "takeaway": "Postings that list six or more read like roles built around AI, not roles with AI added."
   },
   "pay": {

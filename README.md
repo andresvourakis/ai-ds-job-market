@@ -73,7 +73,7 @@ Each chapter's text is stored with the numbers it was written for. Every week, c
 | The skills | The three most named AI skills change or reorder, or Python, machine learning and SQL stop being the top three overall |
 | Job titles | The share of AI postings with an ordinary title moves 7 points, or crosses half while moving at least 2 points |
 | Level | The two largest levels change, or their combined share moves 7 points |
-| Depth | The share listing one or two AI skills moves 7 points, or crosses half while moving at least 2 points, or the share listing six or more moves 5 points |
+| Depth | The share listing one or two AI terms moves 7 points, or crosses half while moving at least 2 points, or the share listing six or more moves 5 points |
 | Pay | The average pay difference moves 5 points or changes direction |
 | Production | The share asking for production work moves 5 points, or crosses half while moving at least 2 points |
 | Work vs tool | The number of areas where a tool is named more than the work changes, or the deployment gap moves 7 points |
