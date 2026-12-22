@@ -293,14 +293,22 @@ CONTEXT_RULES = {
 # R is one letter, so the shared regex skips it (it would match by accident).
 # It counts as a capital R standing alone (not R&D, R-squared, R_US, R.E.D. or
 # part of a word) with a language or statistics word within R_CONTEXT_WINDOW
-# characters. Approved by Andres and audited on 2026-12-22.
+# characters, or right after a lead-in phrase (R_LEAD_IN). Approved by Andres
+# and audited on 2026-12-22.
 R_PATTERN = re.compile(r"(?<![\w&.'-])R(?![\w&'-]|\.\w|\s+&)")
 R_CONTEXT_TERMS = re.compile(
-    r'\b(?:python|sql|sas|scala|julia|matlab|stata|spss|programming'
-    r'|statistical software|packages|tidyverse|shiny)\b',
+    r'\b(?:python|sql|sas|scala|java|julia|matlab|stata|spss|tidyverse|shiny|rstudio'
+    r'|pandas|pyspark|spark|ggplot2?|dplyr|programming|scripting|coding|languages?'
+    r'|packages?|statistical|mathematical software)\b',
     re.IGNORECASE,
 )
 R_CONTEXT_WINDOW = 45
+# A lead-in phrase right before the R ("experience with R") also counts, with
+# no context word needed.
+R_LEAD_IN = re.compile(
+    r'\b(?:knowledge of|experience (?:in|with|using)|proficiency (?:in|with)|proficient in|using)\s+$',
+    re.IGNORECASE,
+)
 
 # A posting from the company that makes a tool is not asking for that tool as a
 # skill: it is the employer. Skill -> words in the employer's name (whole words,
@@ -355,7 +363,9 @@ def iter_skill_matches(desc, company=None):
     # R reads the raw text: hyphens matter here ("R-squared").
     for m in R_PATTERN.finditer(desc):
         window = desc[max(0, m.start() - R_CONTEXT_WINDOW):m.end() + R_CONTEXT_WINDOW]
-        yield 'R', 'R', m.start(), m.end(), bool(R_CONTEXT_TERMS.search(window))
+        lead_in = desc[max(0, m.start() - R_CONTEXT_WINDOW):m.start()]
+        counted = bool(R_CONTEXT_TERMS.search(window) or R_LEAD_IN.search(lead_in))
+        yield 'R', 'R', m.start(), m.end(), counted
 
 
 def extract_skills_per_job(descriptions, keyword_groups, companies=None):

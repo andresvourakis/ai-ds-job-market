@@ -194,11 +194,13 @@ def check_own_company():
 
 def check_r():
     for text in ["Python, R, SQL", "statistical software (e.g. R, SAS)", "Proficient in Python/R",
-                 "Strong R programming skills", "Build R Shiny dashboards", "Experience with Python and R."]:
+                 "Strong R programming skills", "Build R Shiny dashboards", "Experience with Python and R.",
+                 "statistical/mathematical software (e.g. R)", "Working knowledge of R is a plus.",
+                 "Build data pipelines using R."]:
         counts("R", text, "R")
     for text in ["Our R&D team uses Python daily.", "R & D work in Python", "R Systems is a leading digital product engineering company",
                  "Job code R_US123, Python required", "Report R-squared from Python models", "Use RStudio and Python",
-                 "Contact R. Smith about the role."]:
+                 "Contact R. Smith about the role.", "Key R esponsibilities"]:
         not_counts("R", text, "R")
     not_counts("R needs a language word nearby", "Section R covers the benefits we offer to all staff.", "R")
 
