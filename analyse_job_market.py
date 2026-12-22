@@ -31,7 +31,7 @@ keyword_groups = [
     ('A/B Testing', 'experiments', 'Experimental Design', 'A/B Test', 'A/B'), ('Statistical Models',), ('ggplot', 'ggplot2'), ('matplotlib',),
     ('Pandas',), ('Seaborn',), ('GenAI', 'Generative AI'), ('ChatGPT', 'Chat GPT'), ('Deep Learning', 'DL'),
     ('NLP', 'Natural Language Processing'), ('AI', 'Artificial Intelligence'), ('LLMs', 'Large Language Models'), ('sLMs', 'Small Language Models'),
-    ('Java',), ('Scala',), ('Julia',), ('C++',), ('C#',), ('MATLAB',), ('SAS',), ('TypeScript',), ('Keras',), ('Scikit-learn',),
+    ('Java',), ('Scala',), ('Julia',), ('C++',), ('C#',), ('MATLAB',), ('SAS',), ('TypeScript',), ('Keras',), ('Scikit-learn', 'sklearn'),
     ('XGBoost',), ('LightGBM',), ('H2O.ai',), ('CatBoost',), ('Hadoop',), ('Hive',), ('Kafka',), ('Flink',), ('Storm',), ('Presto',),
     ('HBase',), ('Cassandra',), ('MongoDB',), ('Redis',), ('Azure', 'Azure Data Lake'), ('Azure Machine Learning', 'Azure ML'), ('Amazon S3',),
     ('Amazon Redshift',), ('Google Cloud AI Platform',), ('IBM Watson',), ('D3.js',), ('Plotly',), ('QlikView',), ('Vertex AI',),

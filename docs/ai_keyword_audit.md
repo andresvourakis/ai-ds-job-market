@@ -117,6 +117,8 @@ Qualified variants ("LLM Orchestration", "AI Guardrails", "LLM Guardrails", "LLM
 - Names a production tool: 41.04% to 40.98%. "AWS Bedrock" and "Azure OpenAI" are longer matches now, so they no longer also count AWS (12 postings) and Azure (16).
 - Git: 1,245 to 1,189, because "GitHub Copilot" no longer also counts GitHub.
 
+- **Scikit-learn:** "sklearn" added as a spelling (Andres, 2026-12-22). It adds 46 postings (1,438 to 1,484); 20 of 20 sampled were the library ("pandas, numpy, sklearn, tensorflow"). No headline moves.
+
 **Known gaps (not fixed, noted for later by Andres on 2026-12-22):**
 - ChatGPT in hiring notices such as "do not use AI tools (like ChatGPT) during interviews": about 4 of 20 sampled. This is most of why ChatGPT is below the bar.
 - A tool named while describing the market, not asked for as a skill ("AI search such as ChatGPT and Gemini is reshaping..."): about 2 of 20 for ChatGPT.
