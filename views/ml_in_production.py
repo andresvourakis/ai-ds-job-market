@@ -26,7 +26,7 @@ all_df, metadata = load_dashboard_data()
 df = sidebar.render(all_df, metadata, promo="mlops")
 
 # Same skill extraction as the AI page, then the production lens on top of it
-_, per_job_skills = extract_skills_cached(df['description'].tolist(), keyword_groups)
+_, per_job_skills = extract_skills_cached(df['description'].tolist(), keyword_groups, df['company_name'].tolist())
 prod_df = production.build_production_jobs_df(df, per_job_skills)
 
 production_metrics.render(prod_df)

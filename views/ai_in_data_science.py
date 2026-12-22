@@ -21,7 +21,8 @@ all_df, metadata = load_dashboard_data()
 df = sidebar.render(all_df, metadata)
 
 # Skill extraction (uses filtered df so date filter cascades through)
-skill_counts, per_job_skills = extract_skills_cached(df['description'].tolist(), keyword_groups)
+skill_counts, per_job_skills = extract_skills_cached(df['description'].tolist(), keyword_groups,
+                                                     df['company_name'].tolist())
 
 ai_skills = keyword_categories.get("Artificial Intelligence", [])
 ai_skills_set = set(ai_skills)

@@ -29,7 +29,7 @@ keyword_groups = [
     ('Omni',), ('Steep',), ('LightDash',), ('Evidence',), ('Hex',), ('Mode',), ('Preset',), ('Metabase',), ('ThoughtSpot',),
     ('Databricks',), ('Spark', 'Apache Spark', 'PySpark'), ('Pytorch',), ('Tensorflow',),
     ('A/B Testing', 'experiments', 'Experimental Design', 'A/B Test', 'A/B'), ('Statistical Models',), ('ggplot', 'ggplot2'), ('matplotlib',),
-    ('Pandas',), ('Seaborn',), ('GenAI', 'Generative AI'), ('ChatGPT', 'GPT-3', 'GPT-4'), ('Deep Learning', 'DL'),
+    ('Pandas',), ('Seaborn',), ('GenAI', 'Generative AI'), ('ChatGPT', 'Chat GPT'), ('Deep Learning', 'DL'),
     ('NLP', 'Natural Language Processing'), ('AI', 'Artificial Intelligence'), ('LLMs', 'Large Language Models'), ('sLMs', 'Small Language Models'),
     ('Java',), ('Scala',), ('Julia',), ('C++',), ('C#',), ('MATLAB',), ('SAS',), ('TypeScript',), ('Keras',), ('Scikit-learn',),
     ('XGBoost',), ('LightGBM',), ('H2O.ai',), ('CatBoost',), ('Hadoop',), ('Hive',), ('Kafka',), ('Flink',), ('Storm',), ('Presto',),
@@ -49,8 +49,8 @@ keyword_groups = [
     ('RLHF', 'Reinforcement Learning from Human Feedback'), ('DPO', 'Direct Preference Optimization'), ('Guardrails', 'AI Guardrails', 'LLM Guardrails'),
     ('LLM Observability', 'AI Observability'), ('Tracing', 'LLM Tracing'),
     ('AI Agents', 'LLM Agents', 'Agentic AI'), ('Orchestration', 'LLM Orchestration'),
-    ('LangChain',), ('LlamaIndex',), ('Pinecone',), ('Weaviate',), ('Chroma', 'ChromaDB'),
-    ('vLLM',), ('Hugging Face', 'HuggingFace'), ('OpenAI API',), ('Anthropic', 'Claude'),
+    ('LangChain',), ('LlamaIndex', 'Llama Index'), ('Pinecone',), ('Weaviate',), ('Chroma', 'ChromaDB'),
+    ('vLLM',), ('Hugging Face', 'HuggingFace'), ('OpenAI', 'Open AI', 'OpenAI API'), ('Anthropic',),
     ('Semantic Search',), ('Context Window',), ('Token Optimization',), ('Hallucination Detection',),
     ('Inference Optimization',), ('Model Quantization',), ('LoRA', 'Low-Rank Adaptation'),
     ('Semantic Layer', 'Semantic Model', 'Semantic Modeling', 'Semantic Layer Model'),
@@ -62,6 +62,24 @@ keyword_groups = [
     ('Codex', 'OpenAI Codex'),
     ('MCP', 'Model Context Protocol'), ('A2A', 'Agent to Agent'), ('LangGraph',), ('ADK', 'Agent Development Kit', 'Google ADK'),
     ('Agents SDK', 'OpenAI Agents SDK'), ('AutoML', ), ('Foundation Models',),
+
+    # --- AI providers, models, coding tools and frameworks (added 2026-12-22) -
+    # Spellings read from real postings (docs/ai_keyword_audit.md). Matching
+    # ignores capitals, so never list a variation that differs only by case.
+    # A bare "Copilot" or "Foundry" names several products, so neither is listed.
+    # "Bedrock" is listed bare but counts only under CONTEXT_RULES; a posting
+    # from the tool's own maker does not count (OWN_COMPANY_RULES).
+    ('Azure OpenAI', 'Azure Open AI', 'Azure OpenAI Service'),
+    ('Amazon Bedrock', 'AWS Bedrock', 'Bedrock'),
+    ('GPT', 'GPTs', 'GPT-3', 'GPT-3.5', 'GPT-4', 'GPT-4o', 'GPT-5'),
+    ('Claude',), ('Gemini', 'Google Gemini'),
+    ('Llama', 'Llama 2', 'Llama2', 'Llama 3', 'Llama3', 'Meta Llama'),
+    ('Mistral', 'Mistral AI'),
+    ('GitHub Copilot', 'GitHub Co-pilot'), ('Cursor', 'Cursor AI'),
+    ('CrewAI', 'Crew AI'), ('AutoGen', 'Auto Gen'), ('Semantic Kernel',),
+    ('LangSmith',), ('Langfuse',), ('Ragas',), ('DeepEval', 'Deep Eval'),
+    ('DSPy',),
+    ('Neo4j',), ('Palantir Foundry', "Palantir's Foundry", 'Palantir'),
 
     # --- Production / MLOps skills (ML in Production page) -----------------
     # Practices describe the work (deploying, monitoring, CI/CD); tools name
@@ -151,10 +169,13 @@ keyword_categories = {
         'Context Engineering', 'AI Workflow', 'Claude Code', 'Codex',
         'Guardrails', 'LLM Observability', 'Tracing', 'AI Agents', 'Orchestration',
         'LangChain', 'LlamaIndex', 'Pinecone', 'Weaviate', 'Chroma',
-        'vLLM', 'Hugging Face', 'OpenAI API', 'Anthropic', 'Semantic Search',
+        'vLLM', 'Hugging Face', 'OpenAI', 'Anthropic', 'Semantic Search',
         'Context Window', 'Token Optimization', 'Hallucination Detection',
         'Inference Optimization', 'Model Quantization', 'LoRA', 'MCP', 'A2A',
-        'LangGraph', 'ADK', 'Agents SDK', 'AutoML', 'Foundation Models'
+        'LangGraph', 'ADK', 'Agents SDK', 'AutoML', 'Foundation Models',
+        'Azure OpenAI', 'Amazon Bedrock', 'GPT', 'Claude', 'Gemini', 'Llama',
+        'Mistral', 'GitHub Copilot', 'Cursor', 'CrewAI', 'AutoGen',
+        'Semantic Kernel', 'LangSmith', 'Langfuse', 'Ragas', 'DeepEval', 'DSPy'
     ]
 }
 
@@ -192,7 +213,8 @@ def _build_skill_regex(keyword_groups):
 
     for group in keyword_groups:
         canonical_name = group[0]
-        # Skip single-letter skills to avoid false matches
+        # Skip single-letter skills to avoid false matches (R has its own
+        # pattern, R_PATTERN below)
         if len(canonical_name) <= 1:
             continue
 
@@ -251,24 +273,69 @@ AI_SAFETY_TERMS = re.compile(
     + r'|\b(?:ai|artificial intelligence|responsible ai|rai|hallucinations?|openai|anthropic|claude|gpt|jailbreaks?)\b',
     re.IGNORECASE,
 )
+# Bare "bedrock" is also an ordinary word ("the bedrock of our product"), so it
+# counts only near an AI or AWS term; "Amazon Bedrock" and "AWS Bedrock" always
+# count (audit 2026-12-22).
+BEDROCK_SUPPORT_TERMS = re.compile(
+    AI_SUPPORT_TERMS.pattern
+    + r'|\b(?:aws|amazon|sagemaker|vertex ai|hugging face|huggingface|ragas|deepeval)\b',
+    re.IGNORECASE,
+)
 CONTEXT_WINDOW = 100
 CONTEXT_RULES = {
     'orchestration': AI_SUPPORT_TERMS,
     'guardrails': AI_SAFETY_TERMS,
     'guardrail': AI_SAFETY_TERMS,
     'tracing': AI_SAFETY_TERMS,
+    'bedrock': BEDROCK_SUPPORT_TERMS,
+}
+
+# R is one letter, so the shared regex skips it (it would match by accident).
+# It counts as a capital R standing alone (not R&D, R-squared, R_US, R.E.D. or
+# part of a word) with a language or statistics word within R_CONTEXT_WINDOW
+# characters. Approved by Andres and audited on 2026-12-22.
+R_PATTERN = re.compile(r"(?<![\w&.'-])R(?![\w&'-]|\.\w|\s+&)")
+R_CONTEXT_TERMS = re.compile(
+    r'\b(?:python|sql|sas|scala|julia|matlab|stata|spss|programming'
+    r'|statistical software|packages|tidyverse|shiny)\b',
+    re.IGNORECASE,
+)
+R_CONTEXT_WINDOW = 45
+
+# A posting from the company that makes a tool is not asking for that tool as a
+# skill: it is the employer. Skill -> words in the employer's name (whole words,
+# any case). One line per tool; decided by Andres on 2026-12-22.
+OWN_COMPANY_RULES = {
+    'OpenAI': ('openai',),
+    'Anthropic': ('anthropic',),
+    'Gemini': ('google', 'alphabet', 'deepmind', 'gemini'),
+    'GitHub Copilot': ('github', 'microsoft'),
+    'Cursor': ('cursor', 'anysphere'),
+    'Palantir Foundry': ('palantir',),
+}
+_OWN_COMPANY_PATTERNS = {
+    skill: re.compile(r'\b(?:' + '|'.join(re.escape(w) for w in words) + r')\b', re.IGNORECASE)
+    for skill, words in OWN_COMPANY_RULES.items()
 }
 
 
-def iter_skill_matches(desc):
+def is_own_company(skill, company):
+    """True if the employer is the maker of this skill's tool (OWN_COMPANY_RULES)."""
+    pattern = _OWN_COMPANY_PATTERNS.get(skill)
+    return bool(pattern and isinstance(company, str) and pattern.search(company))
+
+
+def iter_skill_matches(desc, company=None):
     """
     Yield every keyword match in a description as
     (canonical_name, matched_form, start, end, counted).
 
     counted is False when the match is an ambiguous bare form (CONTEXT_RULES)
-    with no supporting AI term within CONTEXT_WINDOW characters. Offsets refer
-    to the normalized text (hyphens and slashes replaced by spaces), which has
-    the same length as the original description.
+    with no supporting AI term within CONTEXT_WINDOW characters, an R without a
+    language word nearby (R_PATTERN), or a tool named by its own maker's posting
+    (OWN_COMPANY_RULES, when company is given). Offsets refer to the normalized
+    text (hyphens and slashes replaced by spaces), which has the same length as
+    the original description.
     """
     if not desc:
         return
@@ -276,23 +343,32 @@ def iter_skill_matches(desc):
     normalized = re.sub(r'[-/]', ' ', desc)
     for m in _skill_regex.finditer(normalized):
         form = m.group(0).lower()
+        canonical = _form_to_canonical[form]
         counted = True
         support = CONTEXT_RULES.get(form)
         if support is not None:
             window = normalized[max(0, m.start() - CONTEXT_WINDOW):m.end() + CONTEXT_WINDOW]
             counted = bool(support.search(window))
-        yield _form_to_canonical[form], form, m.start(), m.end(), counted
+        if is_own_company(canonical, company):
+            counted = False
+        yield canonical, form, m.start(), m.end(), counted
+    # R reads the raw text: hyphens matter here ("R-squared").
+    for m in R_PATTERN.finditer(desc):
+        window = desc[max(0, m.start() - R_CONTEXT_WINDOW):m.end() + R_CONTEXT_WINDOW]
+        yield 'R', 'R', m.start(), m.end(), bool(R_CONTEXT_TERMS.search(window))
 
 
-def extract_skills_per_job(descriptions, keyword_groups):
+def extract_skills_per_job(descriptions, keyword_groups, companies=None):
     """
     Extract skills from job descriptions using a single pre-compiled regex
-    (see iter_skill_matches; ambiguous bare words follow CONTEXT_RULES).
+    (see iter_skill_matches for the context, R and own-company rules).
     Returns both per-job skill sets and aggregate counts in a single pass.
 
     Args:
         descriptions: List of job description strings
         keyword_groups: List of tuples containing keyword variations
+        companies: Optional list of employer names, one per description, for
+            OWN_COMPANY_RULES. Every page passes it so all apply the rule.
 
     Returns:
         (skill_counts, per_job_skills) where:
@@ -301,13 +377,15 @@ def extract_skills_per_job(descriptions, keyword_groups):
     """
     skill_counts = Counter()
     per_job_skills = []
+    if companies is None:
+        companies = [None] * len(descriptions)
 
-    for desc in descriptions:
+    for desc, company in zip(descriptions, companies):
         if not desc or desc == '':
             per_job_skills.append(set())
             continue
 
-        found_skills = {canonical for canonical, _, _, _, counted in iter_skill_matches(desc) if counted}
+        found_skills = {canonical for canonical, _, _, _, counted in iter_skill_matches(desc, company) if counted}
 
         per_job_skills.append(found_skills)
         for skill in found_skills:

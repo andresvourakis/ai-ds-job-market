@@ -150,5 +150,5 @@ def load_dashboard_data():
 
 
 @st.cache_data
-def extract_skills_cached(descriptions, groups):
-    return extract_skills_per_job(descriptions, groups)
+def extract_skills_cached(descriptions, groups, companies=None):
+    return extract_skills_per_job(descriptions, groups, companies)

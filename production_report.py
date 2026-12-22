@@ -28,7 +28,8 @@ from lib.data import fetch_job_data, process_jobs  # noqa: E402
 def load_production_df():
     data = fetch_job_data()
     df = clean_data(process_jobs(data["jobs"]))
-    _, per_job_skills = extract_skills_per_job(df["description"].tolist(), keyword_groups)
+    _, per_job_skills = extract_skills_per_job(df["description"].tolist(), keyword_groups,
+                                               df["company_name"].tolist())
     return production.build_production_jobs_df(df, per_job_skills)
 
 

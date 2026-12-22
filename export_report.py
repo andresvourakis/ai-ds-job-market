@@ -70,6 +70,7 @@ from analyse_job_market import (  # noqa: E402
     keyword_groups,
 )
 from lib import production  # noqa: E402
+from lib.ai import AI_AREAS, GENERAL_AI_TERMS, SHOWN_ONLY_TOOLS  # noqa: E402
 from lib.data import build_ai_jobs_df, fetch_job_data, process_jobs  # noqa: E402
 from lib.titles import (  # noqa: E402
     categorize_title_type,
@@ -411,6 +412,13 @@ def build_method():
             {"area": area, "practices": list(c["practices"]), "tools": list(c["tools"])}
             for area, c in production.PRODUCTION_CATEGORIES.items()
         ],
+        # Display only: shown_only tools sit in their area but are not AI skills.
+        "ai_areas": [
+            {"area": area, "practices": list(c["practices"]), "tools": list(c["tools"]),
+             "shown_only": [t for t in c["tools"] if t in SHOWN_ONLY_TOOLS]}
+            for area, c in AI_AREAS.items()
+        ],
+        "ai_general_terms": list(GENERAL_AI_TERMS),
         "context_rules": list(context.values()),
         "seniority_rules": _seniority_rules(),
     }
@@ -639,7 +647,8 @@ def compute_files():
     raw_jobs = data["jobs"]
     df = clean_data(process_jobs(raw_jobs))
 
-    skill_counts, per_job_skills = extract_skills_per_job(df['description'].tolist(), keyword_groups)
+    skill_counts, per_job_skills = extract_skills_per_job(df['description'].tolist(), keyword_groups,
+                                                       df['company_name'].tolist())
     ai_jobs_df = build_ai_jobs_df(df, per_job_skills, set(keyword_categories.get(AI_CATEGORY, [])))
     prod_df = production.build_production_jobs_df(df, per_job_skills)
 
