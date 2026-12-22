@@ -310,14 +310,13 @@ R_LEAD_IN = re.compile(
     re.IGNORECASE,
 )
 
-# A posting from the company that makes a tool is not asking for that tool as a
-# skill: it is the employer. Skill -> words in the employer's name (whole words,
-# any case). One line per tool; decided by Andres on 2026-12-22.
+# A posting is not asking for its own employer's name as a skill, but a maker's
+# products still count (decided by Andres on 2026-12-22). Skill -> words in the
+# employer's name (whole words, any case).
 OWN_COMPANY_RULES = {
     'OpenAI': ('openai',),
     'Anthropic': ('anthropic',),
-    'Gemini': ('google', 'alphabet', 'deepmind', 'gemini'),
-    'GitHub Copilot': ('github', 'microsoft'),
+    'Gemini': ('gemini',),
     'Cursor': ('cursor', 'anysphere'),
     'Palantir Foundry': ('palantir',),
 }

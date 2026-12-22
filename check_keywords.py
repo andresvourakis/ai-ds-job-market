@@ -176,20 +176,23 @@ def check_bare_words():
 
 
 def check_own_company():
+    # The employer's own name does not count; its products do.
     not_counts("own company", "Help customers adopt OpenAI models.", "OpenAI", "OpenAI")
     counts("own company", "Help customers adopt OpenAI models.", "OpenAI", "Acme Corp")
+    counts("own company: products count", "Grow adoption of ChatGPT Enterprise.", "ChatGPT", "OpenAI")
     not_counts("own company", "Research on Anthropic's safety work.", "Anthropic", "Anthropic PBC")
-    for company in ["Google", "Google LLC", "Alphabet", "DeepMind", "Gemini Industries"]:
-        not_counts("own company", "Evaluate Gemini on new tasks.", "Gemini", company)
-    counts("own company: Capgemini is not Gemini", "Build apps with Google Gemini.", "Gemini", "Capgemini")
+    counts("own company: products count", "People rely on Claude every day.", "Claude", "Anthropic")
+    for company in ["Google", "Google LLC", "DeepMind", "Capgemini"]:
+        counts("own company: Gemini counts", "Evaluate Gemini on new tasks.", "Gemini", company)
+    not_counts("own company", "Evaluate Gemini on new tasks.", "Gemini", "Gemini Industries")
     for company in ["GitHub, Inc.", "Microsoft Corporation"]:
-        not_counts("own company", "Measure GitHub Copilot adoption.", "GitHub Copilot", company)
+        counts("own company: products count", "Measure GitHub Copilot adoption.", "GitHub Copilot", company)
     for company in ["Cursor", "Anysphere"]:
         not_counts("own company", "Grow usage of Cursor.", "Cursor", company)
     not_counts("own company", "Deploy Palantir Foundry for clients.", "Palantir Foundry", "Palantir Technologies")
     counts("own company", "Deploy Palantir Foundry for clients.", "Palantir Foundry", "Booz Allen")
-    # The rule is per tool: an OpenAI posting still counts Python and LLMs.
-    only("own company applies to its tool only", "Use Python and LLMs at OpenAI.", {"Python", "LLMs"}, "OpenAI")
+    # The rule is per keyword: an OpenAI posting still counts Python and LLMs.
+    only("own company applies to its name only", "Use Python and LLMs at OpenAI.", {"Python", "LLMs"}, "OpenAI")
 
 
 def check_r():
