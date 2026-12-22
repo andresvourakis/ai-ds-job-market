@@ -106,7 +106,7 @@ file, drop it at `data/jobs_merged.json` and it takes precedence.
 
 ## How Skill Extraction Works
 
-Job descriptions are matched against 167 curated keyword groups (279 phrasings in all) in `analyse_job_market.py`. Each group maps variations of a skill to a canonical name (e.g., "PostgreSQL", "psql" → "SQL"). Both original and NLTK-lemmatized forms are matched to handle plurals and word variations. A few ambiguous words ("orchestration", "guardrails", "tracing") only count when an AI term such as "LLM" or "agent" appears next to them; see `docs/ai_keyword_audit.md`.
+Job descriptions are matched against 186 curated keyword groups (323 phrasings in all) in `analyse_job_market.py`. Each group maps variations of a skill to a canonical name (e.g., "PostgreSQL", "psql" → "SQL"). Both original and NLTK-lemmatized forms are matched to handle plurals and word variations. A few ambiguous words ("orchestration", "guardrails", "tracing", "bedrock") only count when an AI term such as "LLM" or "agent" (for "bedrock", also an AWS term) appears next to them. A handful of one-off rules each live in one place in that file: R has its own pattern (a capital R next to a language or statistics word), and a posting from the company that makes a tool (OpenAI, Anthropic, Google for Gemini, GitHub and Microsoft for GitHub Copilot, Cursor, Palantir) does not count toward that tool. See `docs/ai_keyword_audit.md`.
 
 Skills are organized into 10 categories:
 
@@ -122,6 +122,8 @@ Skills are organized into 10 categories:
 | DevOps & MLOps | Docker, Kubernetes, MLflow |
 | Core Data Science | Machine Learning, A/B Testing, Feature Engineering |
 | Artificial Intelligence | LLMs, GenAI, RAG, Prompt Engineering, LangChain |
+
+The AI skills are also grouped into nine areas in `lib/ai.py` (Retrieval, Agents & Orchestration, Prompting & Context, Model Tuning & Serving, Quality & Safety, Data Modelling, Providers, Models, Coding Tools), each with its practices and tools kept apart, as `lib/production.py` does for production skills. Vertex AI, Neo4j and Palantir Foundry are shown in their area but do not count as AI skills. `check_keywords.py` checks that every list uses real keywords and that the areas match the Artificial Intelligence category.
 
 ## Tech Stack
 

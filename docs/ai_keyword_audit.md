@@ -61,3 +61,63 @@ Qualified variants ("LLM Orchestration", "AI Guardrails", "LLM Guardrails", "LLM
   - "Evidence" was 0 of 20 correct.
   - "Mode" was 5 of 20; most misses are one template line, "multi mode communications".
   - "Omni" was 12 of 20; the misses are "omni channel".
+
+## 2026-12-22: providers, models, coding tools, R and the one-off rules
+
+**Data:** 10,124 deduplicated postings (the Hugging Face copy of 2026-12-22). 20 matches sampled per keyword, or all when fewer.
+
+**Added:** Azure OpenAI, Amazon Bedrock, GPT, Claude, Gemini, Llama, Mistral, GitHub Copilot, Cursor, CrewAI, AutoGen, Semantic Kernel, LangSmith, Langfuse, Ragas, DeepEval, DSPy (all AI skills), plus Neo4j and Palantir Foundry (shown only, not AI skills) and R.
+
+**Changed:**
+- "OpenAI API" became OpenAI, which also counts "Open AI" and "OpenAI API".
+- Anthropic no longer counts "Claude"; Claude is its own keyword.
+- ChatGPT gave "GPT-3" and "GPT-4" to GPT and gained "Chat GPT".
+- LlamaIndex gained "Llama Index", so it is not counted as Llama.
+
+**Not listed on purpose:** a bare "Copilot" (Microsoft Copilot, Copilot Studio, "AI copilots") and a bare "Foundry" (Microsoft's Foundry, agencies).
+
+**One-off rules**, each one named constant in `analyse_job_market.py`:
+- `R_PATTERN`: a capital R standing alone (not R&D, R-squared, R_US, R.E.D. or part of a word), counted only with a language or statistics word within 45 characters (`R_CONTEXT_TERMS`).
+- `OWN_COMPANY_RULES`: a posting from the tool's maker does not count toward that tool (OpenAI, Anthropic, Gemini for Google, Alphabet, DeepMind and employers named Gemini, GitHub Copilot for GitHub and Microsoft, Cursor for Cursor and Anysphere, Palantir Foundry for Palantir). Names match as whole words, so Capgemini is not Gemini.
+- `CONTEXT_RULES["bedrock"]`: "Amazon Bedrock" and "AWS Bedrock" always count. A bare "bedrock" counts only near `AI_SUPPORT_TERMS` or AWS, Amazon, SageMaker, Vertex AI, Hugging Face, Ragas or DeepEval.
+- Shown only (`lib/ai.py`): Vertex AI, Neo4j and Palantir Foundry sit in their AI area but are not AI skills. Vertex AI stays a production skill.
+
+**Precision:**
+
+| Keyword | Postings counted | Correct of sampled | Misses |
+|---|---|---|---|
+| R | 3,489 | 20 of 20 | |
+| OpenAI | 168 | 19 of 20 | A news line about OpenAI |
+| Anthropic | 46 | 17 of 20 | Anthropic named as a customer or an investment |
+| Azure OpenAI | 60 | 20 of 20 | |
+| Amazon Bedrock | 164 | 20 of 20 | |
+| GPT | 150 | 19 of 20 | "JLL GPT", an internal product name |
+| ChatGPT | 68 | 12 of 20 | "Do not use ChatGPT in interviews" (4), OpenAI's own postings (2), AI search as a market (2) |
+| Claude | 183 | 18 of 20 | Anthropic's own posting, Claude as a place users search |
+| Gemini | 87 | 20 of 20 | |
+| Llama | 77 | 20 of 20 | |
+| Mistral | 22 | 20 of 20 | |
+| GitHub Copilot | 87 | 20 of 20 | |
+| Cursor | 97 | 19 of 20 | Cursor named as a client company |
+| CrewAI, AutoGen, Semantic Kernel, LangSmith, Langfuse | 86, 61, 61, 33, 28 | 20 of 20 each | |
+| Ragas, DeepEval, DSPy | 17, 15, 9 | all correct | |
+| Neo4j | 71 | 20 of 20 | Mostly graph database work, which is why it is shown only |
+| Palantir Foundry | 141 | 19 of 20 | Palantir named as a company. 7 of the 20 were a bare "Palantir" |
+| LlamaIndex | 106 | 20 of 20 | |
+
+**Both directions of the rules:**
+- **Bare "bedrock":** kept in 94 postings, 20 of 20 sampled about AWS. Rejected in 7: 6 were right ("the bedrock of our product", an investor, Bedrock Robotics), 1 was a real "toAWS Bedrock" with the space missing.
+- **R:** 172 postings have a lone R that was rejected, 107 of them with no counted R. 18 of 20 sampled rejections were real R ("statistical mathematical software such as R", "experience in R", "visualizations in R"); the other 2 were "R\&D" and "R espect". So R misses roughly 100 postings (about 3% of its count).
+- **Own company:** dropped OpenAI in 21 postings, Anthropic 14, Gemini 23 (Google 19, Gemini Industries 4), GitHub Copilot 5, Cursor 1, Palantir Foundry 0.
+
+**Effect on the headlines** (main against this change, same data):
+- Mention AI: 69.29% to 69.40%. Name an AI skill: 44.99% to 45.22%.
+- R enters the top skills at 5th (3,489 postings, 34.5%).
+- Requires production skills is unchanged at 44.69%.
+- Names a production tool: 41.04% to 40.98%. "AWS Bedrock" and "Azure OpenAI" are longer matches now, so they no longer also count AWS (12 postings) and Azure (16).
+- Git: 1,245 to 1,189, because "GitHub Copilot" no longer also counts GitHub.
+
+**Known gaps (not fixed):**
+- The own-company rule covers the listed tools only. Claude still counts in 6 Anthropic postings, ChatGPT in 2 OpenAI postings.
+- ChatGPT is below the bar: many mentions are interview rules or AI search as a market, not a skill.
+- R misses phrasings with no listed word nearby (see above).
