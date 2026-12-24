@@ -14,6 +14,21 @@ How the AI keywords on the AI in Data Science page were validated, and the one r
 
 **Audit details:** run on 2026-10-20, on 7,756 deduplicated postings. 20 matches were sampled per keyword.
 
+## Check ambiguous terms outside data science
+
+    poetry run python audit_ai_keywords.py Tracing --us-preview
+    poetry run python audit_ai_keywords.py Tracing --us-preview --rejected
+
+These two commands show what the same rules keep and drop across occupations.
+For example, look for tracing in clinical work or orchestration in event planning.
+The [Jobs API](https://thejobsapi.com/) supplies 500 shared US postings refreshed
+daily at midnight UTC. No key is required. The command prints the refresh time so
+you can check both runs used the same sample.
+
+Review the snippets by hand. A match outside data science can be genuine. Keep
+these counts separate from dashboard estimates and the precision figures below.
+The audit reads up to five pages in memory and leaves the dataset unchanged.
+
 ## Kept as is (precision at or above the bar)
 
 - **100% precision:** LLMs, GenAI, NLP, RAG, AI Agents, Prompt Engineering, LangChain, LangGraph, Embeddings, Hugging Face, Foundation Models, Anthropic, MCP, Ontology, Claude Code, Semantic Search, Context Engineering, LlamaIndex, AI Workflow, Pinecone, ChatGPT, RLHF, Codex, A2A, LoRA, ADK, AutoML, Weaviate, Chroma, sLMs, Vector Database.
