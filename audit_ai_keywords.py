@@ -12,6 +12,7 @@ Usage:
     poetry run python audit_ai_keywords.py Orchestration          # one skill (canonical name)
     poetry run python audit_ai_keywords.py Orchestration --rejected
     poetry run python audit_ai_keywords.py R --samples 20
+    poetry run python audit_ai_keywords.py Tracing --us-preview --rejected
     poetry run python audit_ai_keywords.py --samples 30 --data path/to/jobs_merged.json[.gz]
 
 Decisions are recorded in docs/ai_keyword_audit.md.
@@ -23,7 +24,10 @@ import json
 import logging
 import random
 import re
+from urllib.parse import urlencode
+from urllib.request import urlopen
 
+import pandas as pd
 import streamlit  # noqa: F401  (imported first so its loggers exist; silenced below)
 
 for _name in ("streamlit.runtime.caching.cache_data_api",
@@ -49,6 +53,37 @@ def load_postings(path=None):
     return clean_data(process_jobs(data["jobs"]))
 
 
+def load_us_preview():
+    """Use one daily cross-occupation sample to check ambiguous words outside DS."""
+    params = {"limit": 100}
+    jobs = []
+    snapshot = None
+    for _ in range(5):
+        url = "https://api.thejobsapi.com/v1/demo/jobs?" + urlencode(params)
+        with urlopen(url, timeout=20) as response:
+            page = json.load(response)
+        sample = page["sample"]
+        if snapshot is None:
+            snapshot = sample
+        if sample != snapshot or sample["country"] != "US":
+            raise ValueError("The sample changed during the audit. Run it again.")
+        jobs.extend(page["jobs"])
+        if not page.get("next_cursor"):
+            break
+        params["cursor"] = page["next_cursor"]
+
+    if not jobs or len(jobs) != sample["size"] or len({j["id"] for j in jobs}) != len(jobs):
+        raise ValueError("Incomplete or repeated sample. Run the audit again.")
+    rows = [{"title": j["title"], "company_name": j["organization"], "description": j["description_text"]}
+            for j in jobs if j.get("description_text")]
+    if not rows:
+        raise ValueError("No job descriptions in the sample.")
+    df = clean_data(pd.DataFrame(rows))
+    print(f"US control sample across occupations, refreshed {sample['refreshed_at']}. "
+          f"{len(df)} deduplicated postings with descriptions from {len(jobs)} postings. Dashboard data excluded.")
+    return df
+
+
 def snippets_for(skill, df, samples, rejected=False, seed=0):
     """Random context windows around the skill's matches, one per posting."""
     hits = []
@@ -69,16 +104,28 @@ if __name__ == "__main__":
     parser.add_argument("skill", nargs="?", help="Audit only this skill")
     parser.add_argument("--samples", type=int, default=15)
     parser.add_argument("--rejected", action="store_true", help="Show matches dropped by the context rule")
-    parser.add_argument("--data", help="Local jobs_merged.json(.gz) instead of the dashboard's data source")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--us-preview", action="store_true", help="Check one skill on a daily US sample across occupations")
+    source.add_argument("--data", help="Local jobs_merged.json(.gz) instead of the dashboard's data source")
     args = parser.parse_args()
 
     if args.skill and args.skill not in AI_SKILLS + EXTRA_SKILLS:
         raise SystemExit(f"Unknown skill {args.skill!r}. Use a canonical name:\n  "
                          + "\n  ".join(AI_SKILLS + EXTRA_SKILLS))
 
-    df = load_postings(args.data)
+    if args.us_preview and not args.skill:
+        parser.error("--us-preview needs one skill, for example Tracing")
+    if args.us_preview:
+        try:
+            df = load_us_preview()
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            raise SystemExit(f"Could not audit the US sample: {error}") from None
+    else:
+        df = load_postings(args.data)
     for skill in [args.skill] if args.skill else AI_SKILLS:
         total, snippets = snippets_for(skill, df, args.samples, rejected=args.rejected)
-        label = "postings where a rule dropped it" if args.rejected else "postings"
+        label = "posting" if total == 1 else "postings"
+        if args.rejected:
+            label += " where a rule dropped it"
         print(f"\n=== {skill}  ({total} {label}) ===")
         print("\n".join(snippets) if snippets else "  no matches")
